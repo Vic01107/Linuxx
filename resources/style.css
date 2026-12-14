@@ -1,0 +1,423 @@
+/* Office Suite - Global Styles */
+
+/* Base */
+window {
+    background-color: @theme_bg_color;
+    color: @theme_fg_color;
+}
+
+/* Header Bar */
+headerbar {
+    padding: 4px 8px;
+    min-height: 40px;
+}
+
+headerbar .title {
+    font-weight: 600;
+    font-size: 13px;
+}
+
+/* Toolbars */
+.writer-toolbar,
+.calc-toolbar,
+.impress-toolbar,
+.pdf-toolbar,
+.shared-toolbar {
+    padding: 4px 8px;
+    border-bottom: 1px solid @borders;
+}
+
+writer-toolbar toolbutton,
+calc-toolbar toolbutton,
+impress-toolbar toolbutton,
+pdf-toolbar toolbutton {
+    margin: 0 2px;
+    min-width: 32px;
+    min-height: 32px;
+}
+
+/* Tab View */
+tabview {
+    background-color: @theme_bg_color;
+}
+
+tabpage {
+    padding: 0;
+}
+
+/* Writer View */
+.writer-view {
+    background-color: @theme_bg_color;
+}
+
+.writer-view textview {
+    background-color: @theme_base_color;
+    color: @theme_fg_color;
+    padding: 12px;
+    font-family: "Noto Serif", "DejaVu Serif", serif;
+    font-size: 12pt;
+    line-height: 1.5;
+}
+
+.writer-view textview:focus {
+    background-color: @theme_base_color;
+}
+
+/* Calc View */
+.calc-view {
+    background-color: @theme_bg_color;
+}
+
+.calc-view .formula-bar {
+    padding: 6px 12px;
+    border-bottom: 1px solid @borders;
+    background-color: @theme_bg_color;
+}
+
+.calc-view .cell-ref {
+    font-family: monospace;
+    font-weight: 600;
+    min-width: 48px;
+    padding: 0 8px;
+}
+
+.calc-view .formula-bar entry {
+    font-family: monospace;
+    font-size: 12pt;
+    padding: 4px 8px;
+}
+
+.calc-view .sheet-tabs {
+    padding: 4px 8px;
+    border-bottom: 1px solid @borders;
+    background-color: shade(@theme_bg_color, 0.96);
+}
+
+.calc-view .sheet-tabs button {
+    padding: 4px 12px;
+    margin-right: 2px;
+    border-radius: 4px 4px 0 0;
+    background-color: transparent;
+}
+
+.calc-view .sheet-tabs button.active {
+    background-color: @theme_base_color;
+    font-weight: 600;
+    border-bottom: 2px solid @accent_color;
+}
+
+.calc-view grid {
+    background-color: @theme_base_color;
+}
+
+.calc-view .col-header,
+.calc-view .row-header {
+    background-color: shade(@theme_bg_color, 0.92);
+    border: 1px solid @borders;
+    font-weight: 600;
+    font-size: 11pt;
+    padding: 4px;
+}
+
+.calc-view .cell {
+    border: 1px solid @borders;
+    padding: 4px 8px;
+    font-family: "Noto Sans", "DejaVu Sans", sans-serif;
+    font-size: 11pt;
+}
+
+.calc-view .cell:selected {
+    background-color: alpha(@accent_color, 0.2);
+    border-color: @accent_color;
+}
+
+/* Impress View */
+.impress-view {
+    background-color: @theme_bg_color;
+}
+
+.impress-view .slide-sidebar {
+    background-color: shade(@theme_bg_color, 0.96);
+    border-right: 1px solid @borders;
+    padding: 8px;
+}
+
+.impress-view .sidebar-title {
+    font-weight: 600;
+    font-size: 12pt;
+    margin-bottom: 8px;
+}
+
+.impress-view .slide-thumbnail {
+    padding: 4px;
+    border-radius: 4px;
+}
+
+.impress-view .slide-thumbnail:selected {
+    background-color: alpha(@accent_color, 0.2);
+    border: 1px solid @accent_color;
+}
+
+.impress-view .slide-thumb-image {
+    background-color: @theme_base_color;
+    border: 1px solid @borders;
+    border-radius: 4px;
+}
+
+.impress-view .slide-canvas-area {
+    background-color: @theme_bg_color;
+}
+
+.impress-view .canvas-placeholder {
+    color: @theme_fg_color;
+    opacity: 0.5;
+    font-size: 14pt;
+}
+
+.impress-view .canvas-object {
+    padding: 8px;
+    margin: 8px;
+    background-color: @theme_base_color;
+    border: 1px solid @borders;
+    border-radius: 4px;
+}
+
+/* PDF View */
+.pdf-view {
+    background-color: @theme_bg_color;
+}
+
+.pdf-view .page-entry {
+    width: 60px;
+    text-align: center;
+    font-family: monospace;
+}
+
+.pdf-view .zoom-label {
+    font-family: monospace;
+    font-weight: 600;
+    min-width: 56px;
+}
+
+/* PDF Toolbar */
+.pdf-toolbar {
+    padding: 4px 8px;
+    border-bottom: 1px solid @borders;
+}
+
+.pdf-toolbar toolbutton {
+    margin: 0 2px;
+    min-width: 32px;
+    min-height: 32px;
+}
+
+.pdf-toolbar .annotate-toggle {
+    min-width: 36px;
+    min-height: 36px;
+}
+
+/* Annotation Toolbar */
+.annotation-toolbar {
+    padding: 4px 8px;
+    border-bottom: 1px solid @borders;
+    background-color: shade(@theme_bg_color, 0.96);
+}
+
+.annotation-toolbar toolbutton {
+    margin: 0 2px;
+    min-width: 32px;
+    min-height: 32px;
+}
+
+.annotation-toolbar .hidden {
+    display: none;
+}
+
+.annotation-toolbar spinbutton {
+    min-width: 50px;
+}
+
+/* Color button for annotations */
+.pdf-toolbar button.color-btn,
+.annotation-toolbar button.color-btn {
+    min-width: 32px;
+    min-height: 32px;
+    border-radius: 4px;
+    border: 1px solid @borders;
+}
+
+.pdf-toolbar button.color-btn:hover,
+.annotation-toolbar button.color-btn:hover {
+    border-color: @accent_color;
+}
+
+/* Property popover */
+.pdf-property-popover {
+    padding: 12px;
+    min-width: 200px;
+}
+
+.pdf-property-popover .property-row {
+    margin-bottom: 8px;
+}
+
+.pdf-property-popover .property-label {
+    font-weight: 600;
+    font-size: 11pt;
+    margin-bottom: 4px;
+}
+
+.pdf-property-popover spinbutton {
+    min-width: 80px;
+}
+
+/* Form field highlight */
+.pdf-form-field {
+    background-color: alpha(@accent_color, 0.1);
+    border: 1px dashed @accent_color;
+    border-radius: 2px;
+}
+
+.pdf-form-field:focus {
+    background-color: alpha(@accent_color, 0.2);
+    border-style: solid;
+}
+
+/* Annotation preview during creation */
+.pdf-annotation-preview {
+    border: 2px dashed @accent_color;
+    background-color: alpha(@accent_color, 0.1);
+    pointer-events: none;
+}
+
+/* Link annotation */
+.pdf-link-annotation {
+    border: 1px solid @accent_color;
+    background-color: alpha(@accent_color, 0.05);
+    text-decoration: underline;
+    color: @accent_color;
+    cursor: pointer;
+}
+
+/* Ink/Freehand drawing */
+.pdf-ink-annotation {
+    stroke: @accent_color;
+    stroke-width: 2;
+    fill: none;
+    pointer-events: none;
+}
+
+/* Sidebar */
+.sidebar {
+    background-color: shade(@theme_bg_color, 0.96);
+    border-right: 1px solid @borders;
+    padding: 8px;
+    min-width: 200px;
+}
+
+.sidebar-title {
+    font-weight: 600;
+    font-size: 12pt;
+    margin-bottom: 8px;
+}
+
+/* Status Bar */
+.statusbar {
+    background-color: shade(@theme_bg_color, 0.96);
+    border-top: 1px solid @borders;
+    padding: 0 8px;
+}
+
+.statusbar-section {
+    padding: 0 4px;
+}
+
+.status-label {
+    font-size: 11pt;
+    color: @theme_fg_color;
+    opacity: 0.8;
+}
+
+/* Buttons */
+button.flat {
+    padding: 4px 8px;
+    border-radius: 4px;
+}
+
+button.flat:hover {
+    background-color: alpha(@accent_color, 0.1);
+}
+
+/* Tooltips */
+tooltip {
+    background-color: shade(@theme_bg_color, 0.9);
+    border: 1px solid @borders;
+    border-radius: 6px;
+    padding: 6px 10px;
+}
+
+/* Scrollbars */
+scrollbar {
+    background-color: transparent;
+}
+
+scrollbar slider {
+    background-color: alpha(@theme_fg_color, 0.3);
+    border-radius: 4px;
+    min-width: 8px;
+    min-height: 8px;
+}
+
+scrollbar slider:hover {
+    background-color: alpha(@theme_fg_color, 0.5);
+}
+
+scrollbar slider:active {
+    background-color: alpha(@theme_fg_color, 0.7);
+}
+
+/* Selection */
+*::selection {
+    background-color: alpha(@accent_color, 0.3);
+}
+
+/* Focus */
+*:focus {
+    outline: none;
+}
+
+*:focus-visible {
+    outline: 2px solid @accent_color;
+    outline-offset: -2px;
+}
+
+/* Dark mode adjustments */
+@media (prefers-color-scheme: dark) {
+    .calc-view .col-header,
+    .calc-view .row-header {
+        background-color: shade(@theme_bg_color, 1.1);
+    }
+
+    .impress-view .slide-thumb-image {
+        background-color: @theme_base_color;
+    }
+}
+
+/* High contrast mode */
+@media (prefers-contrast: high) {
+    .calc-view .cell {
+        border-width: 2px;
+    }
+
+    .writer-view textview {
+        border: 2px solid @theme_fg_color;
+    }
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+    * {
+        transition: none !important;
+        animation: none !important;
+    }
+}

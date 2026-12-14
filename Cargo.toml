@@ -1,0 +1,78 @@
+[package]
+name = "office-suite"
+version = "0.1.0"
+edition = "2021"
+description = "Native Linux office suite with single-window tabbed MVC architecture"
+license = "MPL-2.0"
+repository = "https://github.com/yourname/office-suite"
+
+[workspace]
+members = ["crates/*"]
+
+[dependencies]
+# GTK4 + libadwaita for modern Linux UI
+gtk4 = { version = "0.10", features = ["v4_10"] }
+glib = { version = "0.19", features = ["v2_78"] }
+gio = { version = "0.19", features = ["v2_78"] }
+adw = { version = "0.6", features = ["libadwaita"] }
+
+# WebKitGTK for PDF rendering (webkit2gtk)
+webkit2gtk = { version = "0.22", features = ["v4_10"] }
+
+# Serialization
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+# XML processing for ODT
+quick-xml = { version = "0.31", features = ["serialize"] }
+zip = { version = "0.6", features = ["deflate"] }
+
+# Date/time for metadata
+chrono = { version = "0.4", features = ["serde"] }
+
+# UUID for unique IDs
+uuid = { version = "1.8", features = ["v4", "serde"] }
+
+# Error handling
+thiserror = "1.0"
+anyhow = "1.0"
+
+# Concurrency
+parking_lot = "0.12"
+
+# Async runtime
+tokio = { version = "1.38", features = ["rt-multi-thread", "macros", "fs"] }
+
+# File watching
+notify = { version = "6.1", features = ["tokio"] }
+
+# MIME type detection
+mime = "0.3"
+mime_guess = "2.0"
+
+# Image handling
+gdk-pixbuf = { version = "0.18", features = ["v2_42"] }
+
+# Cairo 2D graphics for rendering
+cairo-rs = { version = "0.19", features = ["v1_18", "png"] }
+pangocairo = { version = "0.19", features = ["v1_50"] }
+pango = { version = "0.19", features = ["v1_50"] }
+graphene-rs = { version = "0.19", features = ["v1_10"] }
+
+# PDF manipulation with pdfium
+pdfium-render = { version = "0.10", features = ["system-library"] }
+
+# Base64 encoding
+base64 = "0.21"
+
+# Clipboard
+gdk4 = { version = "0.10", features = ["v4_10"] }
+
+[build-dependencies]
+pkg-config = "0.3"
+
+[features]
+default = ["libadwaita"]
+libadwaita = ["adw/libadwaita"]
+wayland = ["gtk4/wayland", "gdk4/wayland"]
+x11 = ["gtk4/x11", "gdk4/x11"]

@@ -1,0 +1,44 @@
+# Rust
+/target/
+**/*.rs.bk
+Cargo.lock
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Build artifacts
+*.o
+*.so
+*.dylib
+*.dll
+*.exe
+
+# AppImage
+*.AppImage
+*.appimage
+
+# Flatpak
+flatpak-build/
+
+# Logs
+*.log
+
+# Test output
+coverage/
+*.profraw
+*.profdata
+
+# Local config
+.env
+.env.local
+
+# Cargo
+.cargo/
