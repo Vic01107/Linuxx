@@ -1,9 +1,11 @@
 use crate::modules::writer::model::{WriterModel, FormatType};
 use crate::modules::writer::view::WriterView;
 use crate::modules::writer::command::{InsertTextCommand, DeleteTextCommand, FormatCommand, ListCommand, TypingCommand};
+use crate::modules::writer::pdf_export::export_writer_to_pdf;
 use gdk4::ModifierType;
 use gtk4::prelude::*;
 use gtk4::{TextBuffer, TextIter};
+use std::path::PathBuf;
 use std::sync::Arc;
 
 /// Writer controller - handles user interactions, coordinates model and view
@@ -277,5 +279,10 @@ impl WriterController {
         *self.model.modified.write() = false;
         self.refresh_view();
         Ok(())
+    }
+
+    /// Export to PDF
+    pub fn export_pdf(&self, path: PathBuf) -> Result<(), anyhow::Error> {
+        export_writer_to_pdf(self.model.clone(), &path)
     }
 }

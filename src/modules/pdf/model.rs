@@ -386,6 +386,10 @@ impl PdfModel {
         self.path.read().clone()
     }
 
+    pub fn title(&self) -> String {
+        self.title.read().clone()
+    }
+
     pub fn current_page(&self) -> u32 {
         *self.current_page.read()
     }
@@ -482,6 +486,277 @@ impl PdfModel {
         // Note: pdfium-render doesn't directly support saving to Vec<u8>
         // This would require a custom implementation or using a temp file
         None
+    }
+
+    // ==================== Page Reorganization ====================
+
+    /// Reorder pages according to the given order (0-indexed page indices)
+    /// Example: [2, 0, 1] moves page 3 to first, page 1 to second, page 2 to third
+    pub fn reorder_pages(&mut self, new_order: Vec<u32>) -> Result<(), anyhow::Error> {
+        let pdfium_lib = self.pdfium_lib.read();
+        let lib = pdfium_lib.as_ref().ok_or(anyhow::anyhow!("pdfium not initialized"))?.clone();
+        drop(pdfium_lib);
+
+        let doc_guard = self.pdfium_doc.read();
+        let doc = doc_guard.as_ref().ok_or(anyhow::anyhow!("PDF document not loaded"))?;
+
+        let total = *self.total_pages.read();
+        if new_order.len() != total as usize {
+            return Err(anyhow::anyhow!("New order length must match total pages"));
+        }
+        // Validate all indices are unique and in range
+        let mut seen = std::collections::HashSet::new();
+        for &idx in &new_order {
+            if idx >= total || !seen.insert(idx) {
+                return Err(anyhow::anyhow!("Invalid page index in new order"));
+            }
+        }
+
+        // Create new document with reordered pages
+        let new_doc = lib.create_new_document()?;
+
+        // Import pages in new order
+        for &src_idx in &new_order {
+            let src_page = &doc.pages()[src_idx as usize];
+            // Copy page to new document
+            new_doc.pages().insert_from_page(&mut new_doc.pages().len(), src_page)?;
+        }
+
+        // Copy annotations and form fields to match new page order
+        self.reorder_annotations_and_fields(&new_order)?;
+
+        // Replace document
+        *self.pdfium_doc.write() = Some(new_doc);
+        *self.modified.write() = true;
+
+        Ok(())
+    }
+
+    /// Move a single page from one position to another
+    pub fn move_page(&mut self, from: u32, to: u32) -> Result<(), anyhow::Error> {
+        let total = *self.total_pages.read();
+        if from >= total || to >= total {
+            return Err(anyhow::anyhow!("Page index out of bounds"));
+        }
+        if from == to {
+            return Ok(());
+        }
+
+        let mut order: Vec<u32> = (0..total).collect();
+        let page = order.remove(from as usize);
+        order.insert(to as usize, page);
+        self.reorder_pages(order)
+    }
+
+    /// Delete pages at given indices (0-indexed)
+    pub fn delete_pages(&mut self, indices: &[u32]) -> Result<(), anyhow::Error> {
+        let total = *self.total_pages.read();
+        if indices.is_empty() {
+            return Ok(());
+        }
+        // Validate
+        let mut unique = indices.to_vec();
+        unique.sort_unstable();
+        unique.dedup();
+        for &idx in &unique {
+            if idx >= total {
+                return Err(anyhow::anyhow!("Page index {} out of bounds", idx));
+            }
+        }
+        if unique.len() >= total as usize {
+            return Err(anyhow::anyhow!("Cannot delete all pages"));
+        }
+
+        // Build new order excluding deleted pages
+        let to_delete: std::collections::HashSet<u32> = unique.into_iter().collect();
+        let new_order: Vec<u32> = (0..total).filter(|i| !to_delete.contains(i)).collect();
+
+        let pdfium_lib = self.pdfium_lib.read();
+        let lib = pdfium_lib.as_ref().ok_or(anyhow::anyhow!("pdfium not initialized"))?.clone();
+        drop(pdfium_lib);
+
+        let doc_guard = self.pdfium_doc.read();
+        let doc = doc_guard.as_ref().ok_or(anyhow::anyhow!("PDF document not loaded"))?;
+
+        let new_doc = lib.create_new_document()?;
+        for &src_idx in &new_order {
+            let src_page = &doc.pages()[src_idx as usize];
+            new_doc.pages().insert_from_page(&mut new_doc.pages().len(), src_page)?;
+        }
+
+        self.reorder_annotations_and_fields(&new_order)?;
+        *self.total_pages.write() = new_order.len() as u32;
+        *self.pdfium_doc.write() = Some(new_doc);
+        *self.modified.write() = true;
+
+        // Adjust current page if needed
+        let current = *self.current_page.read();
+        if current >= new_order.len() as u32 {
+            *self.current_page.write() = new_order.len().saturating_sub(1) as u32;
+        }
+
+        Ok(())
+    }
+
+    /// Rotate specific pages (90, 180, 270 degrees)
+    pub fn rotate_pages(&mut self, indices: &[u32], rotation: i32) -> Result<(), anyhow::Error> {
+        let doc_guard = self.pdfium_doc.read();
+        let Some(doc) = doc_guard.as_ref() else {
+            return Err(anyhow::anyhow!("PDF document not loaded"));
+        };
+
+        let rotation = rotation.rem_euclid(360);
+        if rotation == 0 {
+            return Ok(());
+        }
+
+        for &idx in indices {
+            if let Some(page) = doc.pages().get(idx as usize) {
+                page.set_rotation(rotation)?;
+            }
+        }
+        *self.modified.write() = true;
+        Ok(())
+    }
+
+    /// Insert blank page at position
+    pub fn insert_blank_page(&mut self, at: u32) -> Result<(), anyhow::Error> {
+        let total = *self.total_pages.read();
+        if at > total {
+            return Err(anyhow::anyhow!("Insert position out of bounds"));
+        }
+
+        let pdfium_lib = self.pdfium_lib.read();
+        let lib = pdfium_lib.as_ref().ok_or(anyhow::anyhow!("pdfium not initialized"))?.clone();
+        drop(pdfium_lib);
+
+        let doc_guard = self.pdfium_doc.read();
+        let doc = doc_guard.as_ref().ok_or(anyhow::anyhow!("PDF document not loaded"))?;
+
+        let new_doc = lib.create_new_document()?;
+
+        // Insert pages before position
+        for i in 0..at {
+            let src_page = &doc.pages()[i as usize];
+            new_doc.pages().insert_from_page(&mut new_doc.pages().len(), src_page)?;
+        }
+
+        // Insert blank page
+        new_doc.pages().insert(at as usize)?;
+
+        // Insert remaining pages
+        for i in at..total {
+            let src_page = &doc.pages()[i as usize];
+            new_doc.pages().insert_from_page(&mut new_doc.pages().len(), src_page)?;
+        }
+
+        let mut new_order = Vec::with_capacity(total as usize + 1);
+        new_order.extend(0..at);
+        new_order.push(u32::MAX); // Marker for new blank page
+        new_order.extend(at..total);
+
+        self.reorder_annotations_and_fields_with_blank(&new_order, at)?;
+        *self.total_pages.write() = total + 1;
+        *self.pdfium_doc.write() = Some(new_doc);
+        *self.modified.write() = true;
+
+        Ok(())
+    }
+
+    /// Extract pages to new PDF
+    pub fn extract_pages(&self, indices: &[u32], output_path: &std::path::Path) -> Result<(), anyhow::Error> {
+        let pdfium_lib = self.pdfium_lib.read();
+        let lib = pdfium_lib.as_ref().ok_or(anyhow::anyhow!("pdfium not initialized"))?.clone();
+        drop(pdfium_lib);
+
+        let doc_guard = self.pdfium_doc.read();
+        let doc = doc_guard.as_ref().ok_or(anyhow::anyhow!("PDF document not loaded"))?;
+
+        let new_doc = lib.create_new_document()?;
+        for &idx in indices {
+            if let Some(src_page) = doc.pages().get(idx as usize) {
+                new_doc.pages().insert_from_page(&mut new_doc.pages().len(), src_page)?;
+            }
+        }
+        new_doc.save(output_path, PdfSaveFlags::default())?;
+        Ok(())
+    }
+
+    /// Split PDF into multiple files (every N pages, or by ranges)
+    pub fn split_pdf(&self, ranges: &[(u32, u32)], output_dir: &std::path::Path) -> Result<Vec<PathBuf>, anyhow::Error> {
+        let pdfium_lib = self.pdfium_lib.read();
+        let lib = pdfium_lib.as_ref().ok_or(anyhow::anyhow!("pdfium not initialized"))?.clone();
+        drop(pdfium_lib);
+
+        let doc_guard = self.pdfium_doc.read();
+        let doc = doc_guard.as_ref().ok_or(anyhow::anyhow!("PDF document not loaded"))?;
+
+        let mut outputs = Vec::new();
+        for (i, &(start, end)) in ranges.iter().enumerate() {
+            let new_doc = lib.create_new_document()?;
+            for page_idx in start..=end.min(*self.total_pages.read() - 1) {
+                if let Some(src_page) = doc.pages().get(page_idx as usize) {
+                    new_doc.pages().insert_from_page(&mut new_doc.pages().len(), src_page)?;
+                }
+            }
+            let output_path = output_dir.join(format!("split_{:03}.pdf", i + 1));
+            new_doc.save(&output_path, PdfSaveFlags::default())?;
+            outputs.push(output_path);
+        }
+        Ok(outputs)
+    }
+
+    // Helper: reorder annotations and form fields to match new page order
+    fn reorder_annotations_and_fields(&mut self, new_order: &[u32]) -> Result<(), anyhow::Error> {
+        // Reorder annotations
+        let mut old_annotations = self.annotations.write();
+        let mut new_annotations = Vec::with_capacity(new_order.len());
+        for &src_idx in new_order {
+            if let Some(page_annots) = old_annotations.get(src_idx as usize) {
+                new_annotations.push(page_annots.clone());
+            } else {
+                new_annotations.push(Vec::new());
+            }
+        }
+        *old_annotations = new_annotations;
+
+        // Reorder form fields (update page numbers)
+        let mut fields = self.form_fields.write();
+        for field in fields.iter_mut() {
+            if let Some(new_page) = new_order.iter().position(|&old| old == field.page) {
+                field.page = new_page as u32;
+            }
+        }
+        Ok(())
+    }
+
+    // Helper: reorder with blank page marker
+    fn reorder_annotations_and_fields_with_blank(&mut self, new_order: &[u32], blank_at: u32) -> Result<(), anyhow::Error> {
+        let mut old_annotations = self.annotations.write();
+        let mut new_annotations = Vec::with_capacity(new_order.len());
+        for (new_idx, &src_idx) in new_order.iter().enumerate() {
+            if src_idx == u32::MAX {
+                new_annotations.push(Vec::new()); // Blank page has no annotations
+            } else if let Some(page_annots) = old_annotations.get(src_idx as usize) {
+                new_annotations.push(page_annots.clone());
+            } else {
+                new_annotations.push(Vec::new());
+            }
+        }
+        *old_annotations = new_annotations;
+
+        // Reorder form fields
+        let mut fields = self.form_fields.write();
+        for field in fields.iter_mut() {
+            if field.page >= blank_at {
+                field.page += 1; // Shift pages after blank
+            }
+            // Update to new positions
+            if let Some(new_page) = new_order.iter().position(|&old| old == field.page.saturating_sub(1)) {
+                field.page = new_page as u32;
+            }
+        }
+        Ok(())
     }
 
     pub fn annotations(&self, page: u32) -> Vec<PdfAnnotation> {

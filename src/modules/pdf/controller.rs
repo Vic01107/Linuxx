@@ -1,5 +1,6 @@
 use crate::modules::pdf::model::{PdfModel, PdfAnnotation, PdfAnnotationType, PdfFormField, PdfFormFieldType};
 use crate::modules::pdf::view::PdfView;
+use crate::modules::pdf::conversion::{ConversionOptions, ConversionFormat, PageRange, ConverterRegistry};
 use std::path::PathBuf;
 use std::sync::Arc;
 use uuid::Uuid;
@@ -744,6 +745,252 @@ impl PdfController {
         if let Some(view) = &self.view {
             view.set_annotation_toolbar_visible(visible);
         }
+    }
+
+    // ==================== Page Reorganization ====================
+
+    /// Reorder pages
+    pub fn reorder_pages(&mut self, new_order: Vec<u32>) -> Result<(), anyhow::Error> {
+        let mut model = self.model.as_ref().clone();
+        // Need mutable access to model internals
+        // Since PdfModel uses RwLock, we can call the method directly
+        // This requires PdfModel to have a mutable method - we'll use the Arc directly
+        let model_ref = Arc::get_mut(&mut self.model)
+            .ok_or_else(|| anyhow::anyhow!("Cannot get mutable reference to model"))?;
+        model_ref.reorder_pages(new_order)?;
+
+        // Refresh view
+        if let Some(view) = &self.view {
+            view.update_page_display(model_ref.current_page(), model_ref.total_pages());
+            view.web_view().evaluate_javascript(
+                &format!("PDFViewerApplication.pdfDocument.numPages = {};", model_ref.total_pages()),
+                None, None, None, None
+            );
+        }
+        Ok(())
+    }
+
+    /// Move a single page
+    pub fn move_page(&mut self, from: u32, to: u32) -> Result<(), anyhow::Error> {
+        let model_ref = Arc::get_mut(&mut self.model)
+            .ok_or_else(|| anyhow::anyhow!("Cannot get mutable reference to model"))?;
+        model_ref.move_page(from, to)?;
+
+        if let Some(view) = &self.view {
+            view.update_page_display(model_ref.current_page(), model_ref.total_pages());
+        }
+        Ok(())
+    }
+
+    /// Delete pages
+    pub fn delete_pages(&mut self, indices: &[u32]) -> Result<(), anyhow::Error> {
+        let model_ref = Arc::get_mut(&mut self.model)
+            .ok_or_else(|| anyhow::anyhow!("Cannot get mutable reference to model"))?;
+        model_ref.delete_pages(indices)?;
+
+        if let Some(view) = &self.view {
+            view.update_page_display(model_ref.current_page(), model_ref.total_pages());
+        }
+        Ok(())
+    }
+
+    /// Rotate specific pages
+    pub fn rotate_pages(&mut self, indices: &[u32], rotation: i32) -> Result<(), anyhow::Error> {
+        let model_ref = Arc::get_mut(&mut self.model)
+            .ok_or_else(|| anyhow::anyhow!("Cannot get mutable reference to model"))?;
+        model_ref.rotate_pages(indices, rotation)?;
+        Ok(())
+    }
+
+    /// Insert blank page
+    pub fn insert_blank_page(&mut self, at: u32) -> Result<(), anyhow::Error> {
+        let model_ref = Arc::get_mut(&mut self.model)
+            .ok_or_else(|| anyhow::anyhow!("Cannot get mutable reference to model"))?;
+        model_ref.insert_blank_page(at)?;
+
+        if let Some(view) = &self.view {
+            view.update_page_display(model_ref.current_page(), model_ref.total_pages());
+        }
+        Ok(())
+    }
+
+    /// Extract pages to new PDF
+    pub fn extract_pages(&self, indices: &[u32], output_path: &PathBuf) -> Result<(), anyhow::Error> {
+        self.model.extract_pages(indices, output_path)
+    }
+
+    /// Split PDF
+    pub fn split_pdf(&self, ranges: &[(u32, u32)], output_dir: &PathBuf) -> Result<Vec<PathBuf>, anyhow::Error> {
+        self.model.split_pdf(ranges, output_dir)
+    }
+
+    // ==================== Document Conversion ====================
+
+    /// Get the converter registry
+    pub fn converter_registry() -> ConverterRegistry {
+        ConverterRegistry::default()
+    }
+
+    /// Get available converters for a direction
+    pub fn available_converters(direction: crate::modules::pdf::conversion::ConversionDirection) -> Vec<&'static dyn crate::modules::pdf::conversion::DocumentConverter> {
+        let registry = Self::converter_registry();
+        registry.available_for_direction(direction)
+    }
+
+    /// Convert PDF to another format
+    pub async fn convert_to(
+        &self,
+        format: ConversionFormat,
+        options: ConversionOptions,
+    ) -> Result<crate::modules::pdf::conversion::ConversionResult> {
+        let registry = Self::converter_registry();
+        let converter = registry.get(&format!("pdf_to_{}", format_str(format)))
+            .ok_or_else(|| anyhow::anyhow!("No converter available for format: {:?}", format))?;
+
+        if !converter.is_available() {
+            return Err(anyhow::anyhow!("Converter not available (missing dependencies): {:?}", converter.dependencies()));
+        }
+
+        converter.convert(self.model.as_ref(), &options).await
+    }
+
+    /// Convert from another format to PDF (static method)
+    pub async fn convert_from(
+        format: ConversionFormat,
+        source_path: &PathBuf,
+        options: ConversionOptions,
+    ) -> Result<crate::modules::pdf::conversion::ConversionResult> {
+        let registry = Self::converter_registry();
+        let converter = registry.get(&format!("{}_to_pdf", format_str(format)))
+            .ok_or_else(|| anyhow::anyhow!("No converter available for format: {:?}", format))?;
+
+        if !converter.is_available() {
+            return Err(anyhow::anyhow!("Converter not available (missing dependencies): {:?}", converter.dependencies()));
+        }
+
+        // For ToPdf converters, we'd need to load the source document first
+        // This is a simplified version - real implementation would load the source
+        Err(anyhow::anyhow!("Convert from format not yet fully implemented"))
+    }
+
+    /// Compress PDF with various optimization options
+    pub async fn compress_pdf(
+        &self,
+        quality: u8,
+        output_path: &PathBuf,
+        remove_unused: bool,
+        downsample_images: bool,
+        image_dpi: u32,
+    ) -> Result<crate::modules::pdf::conversion::ConversionResult> {
+        let start = std::time::Instant::now();
+
+        let doc_guard = self.model.pdfium_doc.read();
+        let doc = doc_guard.as_ref().context("PDF not loaded in pdfium")?;
+
+        // Save with compression options
+        // pdfium doesn't have direct compression API, so we save and potentially re-process
+        doc.save(output_path, pdfium_render::prelude::PdfSaveFlags::default())?;
+
+        let size = std::fs::metadata(output_path)?.len();
+
+        // TODO: Implement actual compression:
+        // - If downsample_images: render pages at lower DPI and re-embed
+        // - If remove_unused: use pdfium's object stream compression
+        // - Apply quality settings for JPEG images
+
+        Ok(crate::modules::pdf::conversion::ConversionResult {
+            output_paths: vec![output_path.clone()],
+            metadata: crate::modules::pdf::conversion::ConversionMetadata {
+                source_format: "PDF".to_string(),
+                target_format: "PDF".to_string(),
+                pages_processed: self.model.total_pages(),
+                duration_ms: start.elapsed().as_millis() as u64,
+                output_size_bytes: size,
+            },
+            warnings: vec!["Full compression not yet implemented - saved without optimization".to_string()],
+        })
+    }
+
+    /// Merge multiple PDFs into one
+    pub async fn merge_pdfs(
+        &self,
+        additional_files: &[PathBuf],
+        output_path: &PathBuf,
+    ) -> Result<crate::modules::pdf::conversion::ConversionResult> {
+        let start = std::time::Instant::now();
+
+        let pdfium_lib = self.model.pdfium_lib.read();
+        let lib = pdfium_lib.as_ref().context("pdfium not initialized")?.clone();
+        drop(pdfium_lib);
+
+        // Create new document for merged result
+        let merged_doc = lib.create_new_document()?;
+
+        // First, add pages from current document
+        let doc_guard = self.model.pdfium_doc.read();
+        let current_doc = doc_guard.as_ref().context("Current PDF not loaded")?;
+
+        for page_idx in 0..current_doc.pages().len() {
+            let page = current_doc.pages().get(page_idx);
+            if let Some(page) = page {
+                // Import page into new document
+                merged_doc.pages().insert(page_idx, &page)?;
+            }
+        }
+
+        let mut current_page_count = current_doc.pages().len();
+
+        // Add pages from additional files
+        for file_path in additional_files {
+            let ext_doc = lib.load_pdf_from_file(file_path, None)?;
+            for page_idx in 0..ext_doc.pages().len() {
+                let page = ext_doc.pages().get(page_idx);
+                if let Some(page) = page {
+                    merged_doc.pages().insert(current_page_count, &page)?;
+                    current_page_count += 1;
+                }
+            }
+        }
+
+        // Save merged document
+        merged_doc.save(output_path, pdfium_render::prelude::PdfSaveFlags::default())?;
+
+        let size = std::fs::metadata(output_path)?.len();
+
+        Ok(crate::modules::pdf::conversion::ConversionResult {
+            output_paths: vec![output_path.clone()],
+            metadata: crate::modules::pdf::conversion::ConversionMetadata {
+                source_format: "PDF".to_string(),
+                target_format: "PDF".to_string(),
+                pages_processed: current_page_count as u32,
+                duration_ms: start.elapsed().as_millis() as u64,
+                output_size_bytes: size,
+            },
+            warnings: Vec::new(),
+        })
+    }
+}
+
+/// Helper to convert format to string for converter IDs
+fn format_str(format: ConversionFormat) -> &'static str {
+    match format {
+        ConversionFormat::Docx => "docx",
+        ConversionFormat::Odp => "odp",
+        ConversionFormat::Ods => "ods",
+        ConversionFormat::Pptx => "pptx",
+        ConversionFormat::Xlsx => "xlsx",
+        ConversionFormat::Txt => "text",
+        ConversionFormat::Rtf => "rtf",
+        ConversionFormat::Html => "html",
+        ConversionFormat::Md => "md",
+        ConversionFormat::Png => "image",
+        ConversionFormat::Jpeg => "image",
+        ConversionFormat::Tiff => "image",
+        ConversionFormat::Bmp => "image",
+        ConversionFormat::Webp => "image",
+        ConversionFormat::Xml => "xml",
+        ConversionFormat::Json => "json",
+        ConversionFormat::Pdf => "ocr", // Special case: OCR converter
     }
 }
 

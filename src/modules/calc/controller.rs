@@ -1,5 +1,7 @@
 use crate::modules::calc::model::{CalcModel, CellPos, CellValue, Cell, FormulaEngine};
 use crate::modules::calc::view::CalcView;
+use crate::modules::calc::pdf_export::export_calc_to_pdf;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 /// Calc controller
@@ -115,5 +117,10 @@ impl CalcController {
             _ => format!("={}()", func_name),
         };
         self.on_formula_entered(formula);
+    }
+
+    /// Export to PDF
+    pub fn export_pdf(&self, path: PathBuf) -> Result<(), anyhow::Error> {
+        export_calc_to_pdf(self.model.clone(), &path, *self.model.active_sheet.read())
     }
 }

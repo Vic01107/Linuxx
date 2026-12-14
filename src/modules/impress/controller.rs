@@ -3,11 +3,13 @@ use crate::modules::impress::model::{
     SlideSizePreset, ConnectorStyle, SlideTransition, TransitionType
 };
 use crate::modules::impress::view::ImpressView;
+use crate::modules::impress::pdf_export::export_impress_to_pdf;
 use crate::core::{Document, TabId, DocumentType};
 use adw::prelude::*;
 use cairo::Context;
 use gdk4::prelude::*;
 use gtk4::prelude::*;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, Weak};
 use std::cell::RefCell;
 
@@ -1193,6 +1195,12 @@ impl ImpressController {
 
     pub fn start_presentation_from_current(&self) {
         // Would open fullscreen from current slide
+    }
+
+    /// Export presentation to PDF
+    pub fn export_pdf(&self, output_path: &PathBuf) -> Result<(), Box<dyn std::error::Error>> {
+        export_impress_to_pdf(self.model.clone(), output_path)
+            .map_err(|e| Box::new(e) as Box<dyn std::error::Error>)
     }
 
     // ==================== Document trait implementation ====================
