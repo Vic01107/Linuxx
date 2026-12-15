@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+         xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+         xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+         IgnorableNamespaces="uap rescap">
+  <Identity Name="Vic01107.OfficeSuite"
+            Publisher="CN=Vic01107"
+            Version="0.1.0.0"
+            ProcessorArchitecture="x64" />
+  <Properties>
+    <DisplayName>Office Suite</DisplayName>
+    <PublisherDisplayName>Vic01107</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.22621.0" />
+  </Dependencies>
+  <Resources>
+    <Resource Language="en-us" />
+  </Resources>
+  <Applications>
+    <Application Id="OfficeSuite" Executable="office-suite.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="Office Suite"
+                          Description="Native office suite with Writer, Calc, Impress, PDF"
+                          Square150x150Logo="Assets\Square150x150Logo.png"
+                          Square44x44Logo="Assets\Square44x44Logo.png"
+                          BackgroundColor="#3584e4"
+                          AppListEntry="default">
+        <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" />
+        <uap:SplashScreen Image="Assets\SplashScreen.png" />
+      </uap:VisualElements>
+      <Extensions>
+        <uap:Extension Category="windows.fileTypeAssociation">
+          <uap:FileTypeAssociation Name="odt">
+            <uap:SupportedFileTypes>
+              <uap:FileType>.odt</uap:FileType>
+              <uap:FileType>.docx</uap:FileType>
+              <uap:FileType>.ods</uap:FileType>
+              <uap:FileType>.xlsx</uap:FileType>
+              <uap:FileType>.odp</uap:FileType>
+              <uap:FileType>.pptx</uap:FileType>
+              <uap:FileType>.pdf</uap:FileType>
+            </uap:SupportedFileTypes>
+          </uap:FileTypeAssociation>
+        </uap:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+  <Capabilities>
+    <Capability Name="runFullTrust" />
+    <rescap:Capability Name="documentsLibrary" />
+    <rescap:Capability Name="picturesLibrary" />
+  </Capabilities>
+</Package>

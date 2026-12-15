@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Office Suite
+GenericName=Office Suite
+Comment=Native Linux office suite with Writer, Calc, Impress, PDF
+Exec=office-suite
+Icon=com.vic01107.OfficeSuite
+Terminal=false
+Categories=Office;WordProcessor;Spreadsheet;Presentation;Graphics;Viewer;
+MimeType=application/vnd.oasis.opendocument.text;application/vnd.openxmlformats-officedocument.wordprocessingml.document;application/vnd.oasis.opendocument.spreadsheet;application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;application/vnd.oasis.opendocument.presentation;application/vnd.openxmlformats-officedocument.presentationml.presentation;application/pdf;
+StartupNotify=true

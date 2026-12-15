@@ -1,0 +1,38 @@
+name: Snap
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  snap:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install snapcraft
+        uses: snapcore/action-install@v1
+
+      - name: Build snap
+        run: snapcraft --destructive-mode
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: office-suite-snap
+          path: *.snap
+          retention-days: 30
+
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v1
+        with:
+          files: *.snap
+          generate_release_notes: true

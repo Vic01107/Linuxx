@@ -1,0 +1,77 @@
+name: MSIX (Windows Store)
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  msix:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          target: x86_64-pc-windows-msvc
+
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+          key: cargo-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Install GTK4/dependencies (via vcpkg)
+        run: |
+          git clone https://github.com/microsoft/vcpkg
+          .\vcpkg\bootstrap-vcpkg.bat
+          .\vcpkg\vcpkg install gtk4:x64-windows libadwaita:x64-windows webkit2gtk:x64-windows pango:x64-windows cairo:x64-windows graphene:x64-windows gdk-pixbuf:x64-windows openssl:x64-windows pdfium:x64-windows
+
+      - name: Set up vcpkg environment
+        run: |
+          echo "VCPKG_ROOT=${{ github.workspace }}\vcpkg" >> $env:GITHUB_ENV
+          echo "PKG_CONFIG_PATH=${{ github.workspace }}\vcpkg\installed\x64-windows\lib\pkgconfig" >> $env:GITHUB_ENV
+
+      - name: Build release
+        run: cargo build --release --features "xlsx docx pptx odp ocr" --target x86_64-pc-windows-msvc
+
+      - name: Create MSIX package
+        uses: microsoft/msix-packaging@v1
+        with:
+          package-name: OfficeSuite
+          package-display-name: Office Suite
+          package-publisher: CN=Vic01107
+          package-version: ${{ github.ref_name }}
+          executable: target/x86_64-pc-windows-msvc/release/office-suite.exe
+          assets: |
+            packaging/windows/OfficeSuite.png
+          capabilities: |
+            runFullTrust
+            documentsLibrary
+            picturesLibrary
+          entry-point: office-suite.exe
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: office-suite-msix
+          path: *.msix
+          retention-days: 30
+
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v1
+        with:
+          files: *.msix
+          generate_release_notes: true

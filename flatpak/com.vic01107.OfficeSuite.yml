@@ -1,0 +1,67 @@
+app-id: com.vic01107.OfficeSuite
+runtime: org.gnome.Platform
+runtime-version: '48'
+sdk: org.gnome.Sdk
+command: office-suite
+finish-args:
+  - --share=network
+  - --filesystem=home
+  - --filesystem=xdg-documents
+  - --device=dri
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --talk-name=org.freedesktop.portal.Desktop
+  - --talk-name=org.gtk.vfs
+  - --env=GTK_THEME=Adwaita:dark
+cleanup:
+  - /include
+  - /lib/pkgconfig
+  - /man
+  - /share/doc
+  - /share/man
+  - '*.a'
+  - '*.la'
+modules:
+  # pdfium - compilado desde fuente (meson)
+  - name: pdfium
+    buildsystem: meson
+    config-opts:
+      - -Dpdf_use_skia=false
+      - -Dpdf_enable_xfa=false
+      - -Dpdf_enable_v8=false
+    sources:
+      - type: git
+        url: https://pdfium.googlesource.com/pdfium
+        tag: chromium/6727
+
+  # Dependencias Rust - generadas con flatpak-cargo-generator
+  - name: rust-deps
+    buildsystem: simple
+    build-commands:
+      - flatpak-cargo-install.sh
+    sources:
+      - type: file
+        path: cargo-sources.json
+      - type: script
+        dest-filename: flatpak-cargo-install.sh
+        commands:
+          - |
+            #!/bin/bash
+            set -euo pipefail
+            export CARGO_HOME=/run/build/office-suite/cargo
+            export CARGO_TARGET_DIR=/run/build/office-suite/target
+            cargo fetch --locked --features "xlsx docx pptx odp ocr"
+            cargo build --release --features "xlsx docx pptx odp ocr" --frozen
+
+  # Tu aplicación
+  - name: office-suite
+    buildsystem: simple
+    build-commands:
+      - cargo build --release --features "xlsx docx pptx odp ocr" --target-dir=target
+      - install -Dm755 target/release/office-suite /app/bin/office-suite
+    sources:
+      - type: dir
+        path: ..
+    # Requiere rust-deps compilado antes
+    after:
+      - rust-deps

@@ -1,0 +1,65 @@
+name: RPM Package
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  rpm:
+    runs-on: fedora-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+          key: cargo-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Install system deps + cargo-generate-rpm
+        run: |
+          sudo dnf install -y \
+            gtk4-devel libadwaita-devel webkit2gtk4.1-devel \
+            pango-devel cairo-devel graphene-devel gdk-pixbuf2-devel \
+            openssl-devel libnotify-devel pdfium-devel \
+            rpm-build rpmdevtools
+          cargo install cargo-generate-rpm --locked
+
+      - name: Build release
+        run: cargo build --release --features "xlsx docx pptx odp ocr"
+
+      - name: Generate RPM spec
+        run: |
+          cargo generate-rpm --features "xlsx docx pptx odp ocr"
+
+      - name: Build RPM
+        run: |
+          rpmbuild -bb target/generate-rpm/office-suite.spec --define "_topdir %{PWD}/target/rpmbuild"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: office-suite-rpm
+          path: target/rpmbuild/RPMS/*/office-suite-*.rpm
+          retention-days: 30
+
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v1
+        with:
+          files: target/rpmbuild/RPMS/*/office-suite-*.rpm
+          generate_release_notes: true

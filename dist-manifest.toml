@@ -1,0 +1,106 @@
+# cargo-dist configuration
+# See: https://github.com/axodotdev/cargo-dist
+
+[workspace]
+# Metadata inherited from Cargo.toml
+
+[dist]
+# What to build
+installers = [
+    # Linux
+    "deb",           # .deb for Debian/Ubuntu
+    "rpm",           # .rpm for Fedora/RHEL
+    "appimage",      # AppImage (universal Linux)
+    # "flatpak",      # Flatpak (requires flathub org)
+    # "snap",         # Snap (requires snapcraft account)
+
+    # macOS
+    "dmg",           # .dmg with .app bundle
+    # "pkg",          # .pkg installer (requires Apple Developer ID)
+
+    # Windows
+    "msix",          # MSIX for Windows Store
+    # "msi",          # MSI installer
+    "zip",           # Raw binaries
+]
+
+# CI configuration
+ci = "github"
+github-owner = "Vic01107"
+github-repo = "Linuxx"
+
+# Release configuration
+tag-prefix = "v"
+prerelease = false
+draft = false
+
+# Binary configuration
+[dist.binaries]
+# Nombre del binario principal
+main = "office-suite"
+
+# Features para el build de release
+features = ["xlsx", "docx", "pptx", "odp", "ocr"]
+
+# Installer-specific config
+[dist.installers.deb]
+maintainer = "Vic01107 <vic01107@users.noreply.github.com>"
+section = "office"
+priority = "optional"
+depends = [
+    "libgtk-4-1 (>= 4.10)",
+    "libadwaita-1-0 (>= 1.4)",
+    "libwebkit2gtk-4.1-0 (>= 2.40)",
+    "libpango-1.0-0",
+    "libcairo2",
+    "libgraphene-1.0-0",
+    "libgdk-pixbuf-2.0-0",
+    "libssl3",
+    "libpdfium0",
+]
+
+[dist.installers.rpm]
+summary = "Native Linux office suite"
+license = "MPL-2.0"
+requires = [
+    "gtk4 >= 4.10",
+    "libadwaita >= 1.4",
+    "webkit2gtk4.1",
+    "pango",
+    "cairo",
+    "graphene",
+    "gdk-pixbuf2",
+    "openssl-libs",
+    "pdfium",
+]
+
+[dist.installers.appimage]
+# linuxdeploy plugins
+plugins = ["gtk"]
+
+[dist.installers.dmg]
+# macOS app bundle config
+bundle-id = "com.vic01107.OfficeSuite"
+category = "public.app-category.productivity"
+signing-identity = ""  # Requiere Apple Developer ID para distribución real
+
+[dist.installers.msix]
+publisher = "CN=Vic01107"
+publisher-display-name = "Vic01107"
+capabilities = ["runFullTrust", "documentsLibrary", "picturesLibrary"]
+
+# Global metadata
+[dist.metadata]
+description = "Complete office suite with Writer (documents), Calc (spreadsheets), Impress (presentations), and PDF viewer/editor. Single-window tabbed interface, MVC architecture, native GTK4/libadwaita."
+homepage = "https://github.com/Vic01107/Linuxx"
+repository = "https://github.com/Vic01107/Linuxx"
+license = "MPL-2.0"
+license-file = "LICENSE"
+readme = "README.md"
+keywords = ["office", "writer", "calc", "impress", "pdf", "gtk4", "linux"]
+categories = ["Office", "Productivity"]
+
+# Auto-update
+[dist.updates]
+# Para auto-update via cargo-dist's built-in mechanism
+enabled = true

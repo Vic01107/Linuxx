@@ -1,0 +1,171 @@
+name: Homebrew (macOS)
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  homebrew:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+          key: cargo-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Install system deps (macOS)
+        run: |
+          brew install gtk4 libadwaita webkitgtk pango cairo graphene gdk-pixbuf openssl pkg-config
+
+      - name: Build release
+        run: cargo build --release --features "xlsx docx pptx odp ocr"
+
+      - name: Create app bundle
+        run: |
+          mkdir -p OfficeSuite.app/Contents/MacOS
+          mkdir -p OfficeSuite.app/Contents/Resources
+          cp target/release/office-suite OfficeSuite.app/Contents/MacOS/
+
+          # Info.plist
+          cat > OfficeSuite.app/Contents/Info.plist << 'EOF'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleExecutable</key><string>office-suite</string>
+            <key>CFBundleIdentifier</key><string>com.vic01107.OfficeSuite</string>
+            <key>CFBundleName</key><string>Office Suite</string>
+            <key>CFBundleDisplayName</key><string>Office Suite</string>
+            <key>CFBundleVersion</key><string>${{ github.ref_name }}</string>
+            <key>CFBundleShortVersionString</key><string>${{ github.ref_name }}</string>
+            <key>CFBundleIconFile</key><string>AppIcon</string>
+            <key>LSMinimumSystemVersion</key><string>12.0</string>
+            <key>NSHighResolutionCapable</key><true/>
+            <key>CFBundleDocumentTypes</key>
+            <array>
+              <dict>
+                <key>CFBundleTypeName</key><string>OpenDocument Text</string>
+                <key>CFBundleTypeRole</key><string>Editor</string>
+                <key>LSHandlerRank</key><string>Owner</string>
+                <key>LSItemContentTypes</key><array><string>org.oasis.opendocument.text</string></array>
+              </dict>
+              <dict>
+                <key>CFBundleTypeName</key><string>Word Document</string>
+                <key>CFBundleTypeRole</key><string>Editor</string>
+                <key>LSHandlerRank</key><string>Owner</string>
+                <key>LSItemContentTypes</key><array><string>org.openxmlformats.wordprocessingml.document</string></array>
+              </dict>
+              <dict>
+                <key>CFBundleTypeName</key><string>OpenDocument Spreadsheet</string>
+                <key>CFBundleTypeRole</key><string>Editor</string>
+                <key>LSHandlerRank</key><string>Owner</string>
+                <key>LSItemContentTypes</key><array><string>org.oasis.opendocument.spreadsheet</string></array>
+              </dict>
+              <dict>
+                <key>CFBundleTypeName</key><string>Excel Spreadsheet</string>
+                <key>CFBundleTypeRole</key><string>Editor</string>
+                <key>LSHandlerRank</key><string>Owner</string>
+                <key>LSItemContentTypes</key><array><string>org.openxmlformats.spreadsheetml.sheet</string></array>
+              </dict>
+              <dict>
+                <key>CFBundleTypeName</key><string>OpenDocument Presentation</string>
+                <key>CFBundleTypeRole</key><string>Editor</string>
+                <key>LSHandlerRank</key><string>Owner</string>
+                <key>LSItemContentTypes</key><array><string>org.oasis.opendocument.presentation</string></array>
+              </dict>
+              <dict>
+                <key>CFBundleTypeName</key><string>PowerPoint Presentation</string>
+                <key>CFBundleTypeRole</key><string>Editor</string>
+                <key>LSHandlerRank</key><string>Owner</string>
+                <key>LSItemContentTypes</key><array><string>org.openxmlformats.presentationml.presentation</string></array>
+              </dict>
+              <dict>
+                <key>CFBundleTypeName</key><string>PDF Document</string>
+                <key>CFBundleTypeRole</key><string>Editor</string>
+                <key>LSHandlerRank</key><string>Owner</string>
+                <key>LSItemContentTypes</key><array><string>com.adobe.pdf</string></array>
+              </dict>
+            </array>
+          </dict>
+          </plist>
+          EOF
+
+      - name: Create DMG
+        run: |
+          hdiutil create -volname "Office Suite" -srcfolder OfficeSuite.app -ov -format UDZO office-suite-${{ github.ref_name }}-macos.dmg
+
+      - name: Generate Homebrew formula (for tap)
+        run: |
+          mkdir -p homebrew
+          cat > homebrew/office-suite.rb << 'EOF'
+          class OfficeSuite < Formula
+            desc "Native Linux office suite (Writer, Calc, Impress, PDF)"
+            homepage "https://github.com/Vic01107/Linuxx"
+            url "https://github.com/Vic01107/Linuxx/releases/download/${{ github.ref_name }}/office-suite-${{ github.ref_name }}-macos.dmg"
+            sha256 "REPLACE_WITH_ACTUAL_SHA256"
+            license "MPL-2.0"
+            version "${{ github.ref_name }}"
+
+            depends_on "gtk4"
+            depends_on "libadwaita"
+            depends_on "webkitgtk"
+            depends_on "pango"
+            depends_on "cairo"
+            depends_on "graphene"
+            depends_on "gdk-pixbuf"
+            depends_on "openssl@3"
+
+            def install
+              # For DMG-based install, we'd typically use `app` method
+              # But since this is a GTK app, it's more complex on macOS
+              # This formula is a placeholder - GTK apps on macOS need special handling
+            end
+
+            def caveats
+              <<~EOS
+                Note: This is a GTK4 application. On macOS, GTK apps require:
+                1. XQuartz or Wayland compositor
+                2. Proper GTK theme configuration
+                3. May not integrate perfectly with macOS UI
+
+                Consider using the Linux versions (AppImage, Flatpak, Deb, RPM, Snap)
+                for the best experience.
+              EOS
+            end
+          end
+          EOF
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: office-suite-macos
+          path: |
+            office-suite-*-macos.dmg
+            homebrew/office-suite.rb
+          retention-days: 30
+
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v1
+        with:
+          files: |
+            office-suite-*-macos.dmg
+            homebrew/office-suite.rb
+          generate_release_notes: true

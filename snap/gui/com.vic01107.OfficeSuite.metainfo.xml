@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.vic01107.OfficeSuite</id>
+  <name>Office Suite</name>
+  <summary>Native Linux office suite</summary>
+  <description>
+    <p>Complete office suite with Writer (documents), Calc (spreadsheets), Impress (presentations), and PDF viewer/editor.</p>
+    <p>Single-window tabbed interface, MVC architecture, native GTK4/libadwaita.</p>
+    <p>Supports ODT, DOCX, XLSX, PPTX, ODP, PDF formats.</p>
+  </description>
+  <launchable type="desktop-id">com.vic01107.OfficeSuite.desktop</launchable>
+  <url type="homepage">https://github.com/Vic01107/Linuxx</url>
+  <url type="bugtracker">https://github.com/Vic01107/Linuxx/issues</url>
+  <provides>
+    <binary>office-suite</binary>
+  </provides>
+  <screenshots>
+    <screenshot type="default">https://raw.githubusercontent.com/Vic01107/Linuxx/main/screenshot.png</screenshot>
+  </screenshots>
+  <releases>
+    <release version="0.1.0" date="2026-12-14"/>
+  </releases>
+</component>

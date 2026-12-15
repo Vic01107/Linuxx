@@ -1,0 +1,46 @@
+name: cargo-dist
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  packages: write
+  id-token: write
+  attestations: write
+
+jobs:
+  cargo-dist:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install cargo-dist
+        uses: axodotdev/cargo-dist-action@v1
+        with:
+          # cargo-dist version to install
+          version: "0.8.0"
+
+      - name: Run cargo-dist
+        run: cargo dist build --artifacts=all
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Para releases automáticos
+          CARGO_DIST_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: cargo-dist-artifacts
+          path: target/artifacts/**
+          retention-days: 30
+
+      - name: Release (cargo-dist handles this via manifest)
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: cargo dist manifest --artifacts=all > manifest.json && cat manifest.json

@@ -1,0 +1,141 @@
+name: AppImage
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  appimage:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+          key: cargo-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Install system deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential pkg-config libgtk-4-dev libadwaita-1-dev \
+            libwebkit2gtk-4.1-dev libpango1.0-dev libcairo2-dev \
+            libgraphene-1.0-dev libgdk-pixbuf-2.0-dev libssl-dev libnotify-dev \
+            libpdfium-dev desktop-file-utils appstream-util
+
+      - name: Build release
+        run: cargo build --release --features "xlsx docx pptx odp ocr"
+
+      - name: Create AppDir structure
+        run: |
+          mkdir -p AppDir/usr/bin
+          mkdir -p AppDir/usr/lib
+          mkdir -p AppDir/usr/share/applications
+          mkdir -p AppDir/usr/share/icons/hicolor/256x256/apps
+          mkdir -p AppDir/usr/share/metainfo
+
+      - name: Copy binary
+        run: cp target/release/office-suite AppDir/usr/bin/
+
+      - name: Copy libraries (linuxdeploy)
+        uses: linuxdeploy/linuxdeploy@v1
+        with:
+          appdir: AppDir
+          executable: AppDir/usr/bin/office-suite
+          plugin: gtk
+          output: appimage
+
+      - name: Create .desktop file
+        run: |
+          cat > AppDir/usr/share/applications/com.vic01107.OfficeSuite.desktop << 'EOF'
+          [Desktop Entry]
+          Type=Application
+          Name=Office Suite
+          GenericName=Office Suite
+          Comment=Native Linux office suite with Writer, Calc, Impress, PDF
+          Exec=office-suite
+          Icon=com.vic01107.OfficeSuite
+          Terminal=false
+          Categories=Office;WordProcessor;Spreadsheet;Presentation;Graphics;Viewer;
+          MimeType=application/vnd.oasis.opendocument.text;application/vnd.openxmlformats-officedocument.wordprocessingml.document;application/vnd.oasis.opendocument.spreadsheet;application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;application/vnd.oasis.opendocument.presentation;application/vnd.openxmlformats-officedocument.presentationml.presentation;application/pdf;
+          StartupNotify=true
+          EOF
+
+      - name: Create metainfo
+        run: |
+          cat > AppDir/usr/share/metainfo/com.vic01107.OfficeSuite.metainfo.xml << 'EOF'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <component type="desktop-application">
+            <id>com.vic01107.OfficeSuite</id>
+            <name>Office Suite</name>
+            <summary>Native Linux office suite</summary>
+            <description>
+              <p>Complete office suite with Writer (documents), Calc (spreadsheets), Impress (presentations), and PDF viewer/editor.</p>
+              <p>Single-window tabbed interface, MVC architecture, native GTK4/libadwaita.</p>
+            </description>
+            <launchable type="desktop-id">com.vic01107.OfficeSuite.desktop</launchable>
+            <url type="homepage">https://github.com/Vic01107/Linuxx</url>
+            <url type="bugtracker">https://github.com/Vic01107/Linuxx/issues</url>
+            <provides>
+              <binary>office-suite</binary>
+            </provides>
+            <screenshots>
+              <screenshot type="default">https://raw.githubusercontent.com/Vic01107/Linuxx/main/screenshot.png</screenshot>
+            </screenshots>
+            <releases>
+              <release version="${{ github.ref_name }}" date="${{ github.event.head_commit.timestamp }}"/>
+            </releases>
+          </component>
+          EOF
+
+      - name: Create icon (placeholder - replace with real icon)
+        run: |
+          # Crear icono placeholder 256x256
+          convert -size 256x256 xc:#3584e4 -fill white -gravity center -pointsize 72 -annotate +0+0 "OS" AppDir/usr/share/icons/hicolor/256x256/apps/com.vic01107.OfficeSuite.png 2>/dev/null || \
+          python3 -c "
+          from PIL import Image, ImageDraw, ImageFont
+          img = Image.new('RGBA', (256, 256), (53, 132, 228, 255))
+          draw = ImageDraw.Draw(img)
+          try:
+              font = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 80)
+          except:
+              font = ImageFont.load_default()
+          draw.text((128, 128), 'OS', fill='white', font=font, anchor='mm')
+          img.save('AppDir/usr/share/icons/hicolor/256x256/apps/com.vic01107.OfficeSuite.png')
+          "
+
+      - name: Bundle AppImage
+        run: |
+          wget -q https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x appimagetool-x86_64.AppImage
+          ARCH=x86_64 ./appimagetool-x86_64.AppImage AppDir office-suite-${{ github.ref_name }}-x86_64.AppImage
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: office-suite-appimage
+          path: office-suite-*.AppImage
+          retention-days: 30
+
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v1
+        with:
+          files: office-suite-*.AppImage
+          generate_release_notes: true
